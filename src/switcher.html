@@ -1,0 +1,75 @@
+<!-- App switcher start. The same block is in all six apps: change it in one, then copy it to the others. -->
+<style>
+.appsw-btn{appearance:none;-webkit-appearance:none;border:0;background:none;color:inherit;font:inherit;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;height:44px;min-height:0;margin:0;padding:0 5px;border-radius:8px;flex:none;cursor:default;pointer-events:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.appsw-btn>svg{width:26px;height:26px;flex:none}.appsw-btn>svg.appsw-car{width:10px;height:10px;opacity:.65;display:none}
+.appsw-on .appsw-btn{cursor:pointer;pointer-events:auto}.appsw-on .appsw-car{display:block!important}
+@media(hover:hover){.appsw-on .appsw-btn:hover{background:light-dark(#1b212714,#ffffff1c)}}
+.appsw-btn[aria-expanded=true]{background:light-dark(#1b212714,#ffffff1c)}
+#appsw{color-scheme:var(--appsw-scheme,inherit);position:fixed;z-index:1000;box-sizing:border-box;width:min(320px,calc(100vw - 16px));max-height:calc(100dvh - 72px);overflow-y:auto;overscroll-behavior:contain;padding:6px;border:1px solid light-dark(#d8dce1,#343b42);border-radius:12px;background:light-dark(#fff,#1a1e22);color:light-dark(#1b2127,#e5e9ed);box-shadow:0 10px 34px #0000003d;font:15px/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left}
+#appsw[hidden]{display:none!important}
+#appsw a{display:grid;grid-template-columns:34px minmax(0,1fr) 18px;align-items:center;gap:0 12px;min-height:54px;padding:5px 8px;border-radius:8px;color:inherit;text-decoration:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#appsw a>svg{width:34px;height:34px}#appsw b{display:block;font-weight:600}#appsw small{display:block;font-size:13px;color:light-dark(#5b6570,#9aa5b0)}
+#appsw a>svg.ok{width:18px;height:18px}
+#appsw a[aria-current]{background:light-dark(#eff1f3,#272d33)}#appsw a:active{background:light-dark(#e4e7ea,#323940)}
+@media(hover:hover){#appsw a:hover{background:light-dark(#eff1f3,#272d33)}}
+#appsw a:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+#appsw a[aria-disabled]{opacity:.5;cursor:default}
+@media print{#appsw{display:none!important}}
+</style>
+<script>
+(()=>{
+'use strict';
+const S='stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"',bg=c=>`<rect width="512" height="512" rx="112" fill="${c}"/>`;
+// Folder on the site, name, what it is for [English, German], logo
+const APPS=[
+['feder','Feder',['Word documents','Word-Dokumente'],bg('#b8552f')+`<path d="M184 328C142 214 242 104 402 110C408 264 300 372 184 328Z" fill="#f7c4a8" ${S}/><path d="M104 408L306 206" fill="none" ${S}/><path d="M250 408H408" fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round"/>`],
+['table-editor','Table Editor',['Tables, CSV and Excel','Tabellen, CSV und Excel'],bg('#a8325e')+`<path d="M118 104H394A18 18 0 0 1 412 122V200H100V122A18 18 0 0 1 118 104Z" fill="#f3b3c9"/><rect x="100" y="104" width="312" height="304" rx="18" fill="none" ${S}/><path d="M100 200H412M100 304H412M212 200V408" fill="none" ${S}/>`],
+['schematic-editor','Schematic Editor',['Diagrams and flow charts','Schemas und Flussdiagramme'],bg('#0b7a5a')+`<rect x="94" y="112" width="164" height="124" rx="18" fill="#93dfc0" ${S}/><rect x="254" y="312" width="164" height="96" rx="18" fill="none" ${S}/><path d="M270 174H336V270M294 236L336 280L378 236" fill="none" ${S}/>`],
+['slide-editor','Slide Editor',['Presentations with formulas','Präsentationen mit Formeln'],bg('#8a5a00')+'<path d="M106 112H406A18 18 0 0 1 424 130V322A18 18 0 0 1 406 340H106A18 18 0 0 1 88 322V130A18 18 0 0 1 106 112Z" fill="#ffd98a"/><path d="M96 322L204 212L276 284L318 246L416 332L400 340H106Z" fill="#8a5a00"/><circle cx="330" cy="182" r="24" fill="#fff"/><rect x="88" y="112" width="336" height="228" rx="18" fill="none" stroke="#fff" stroke-width="26"/><path d="M256 340V376M176 416L256 366L336 416" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>'],
+['image-editor','Image Editor',['Photos and pictures','Fotos und Bilder'],bg('#232322')+'<rect x="148" y="148" width="216" height="212" fill="#f0c9a0"/><path d="M160 350V312L218 230L262 292L306 256L352 322V350Z" fill="#2f4a58"/><circle cx="308" cy="200" r="24" fill="#fff"/><path d="M148 76V360H436M76 148H364V436" fill="none" stroke="#ff6a4d" stroke-width="30"/>'],
+['webr-ide','R IDE',['R code, plots and reports','R-Code, Grafiken und Berichte'],bg('#1c5fb0')+`<path d="M196 366C250 366 262 170 316 170S382 366 436 366Z" fill="#8fc0fa"/><path d="M92 166l92 90-92 90" fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/><path d="M196 366C250 366 262 170 316 170S382 366 436 366" fill="none" ${S}/>`]];
+const dirs=location.pathname.split('/'),at=dirs.findLastIndex(d=>APPS.some(a=>a[0]===d)),me=dirs[at];
+if(at<0||!/^https?:$/.test(location.protocol)||window.claude)return; // a single downloaded file has no neighbours
+const url=id=>location.origin+[...dirs.slice(0,at),id,''].join('/'),root=document.documentElement;
+root.classList.add('appsw-on');
+let menu,btn,ready=false,leaving=false;
+const de=()=>root.lang.slice(0,2)==='de'?1:0;
+function open(b,keys){
+  btn=b;if(!menu){menu=document.createElement('div');menu.id='appsw';menu.setAttribute('role','menu');document.body.append(menu);menu.addEventListener('click',go)}
+  const off=new Set([...menu.querySelectorAll('[aria-disabled]')].map(a=>a.dataset.id));
+  menu.setAttribute('aria-label',de()?'App wechseln':'Switch app');
+  menu.innerHTML=APPS.map(([id,n,t,svg])=>`<a role="menuitem" data-id="${id}" href="${url(id)}"${id===me?' aria-current="page"':''}><svg viewBox="0 0 512 512" aria-hidden="true">${svg}</svg><span><b>${n}</b><small>${t[de()]}</small></span>${id===me?'<svg class="ok" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.500l4 4 8-9"/></svg>':''}</a>`).join('');
+  off.forEach(miss);menu.hidden=false;b.setAttribute('aria-expanded',true);
+  const r=b.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(r.left,innerWidth-menu.offsetWidth-8))+'px';menu.style.top=r.bottom+6+'px';
+  if(keys)menu.querySelector('[aria-current]').focus();prepare();
+}
+function close(back){if(!menu||menu.hidden)return;menu.hidden=true;document.querySelectorAll('[data-apps]').forEach(b=>b.setAttribute('aria-expanded',false));if(back&&btn?.isConnected)btn.focus()}
+function miss(id){const a=menu.querySelector(`[data-id="${id}"]`);if(!a)return;a.setAttribute('aria-disabled',true);a.querySelector('small').textContent=de()?'Zurzeit nicht erreichbar':'Not available right now'}
+// Stores the other apps on the device as well, so switching also works without a connection
+async function prepare(){
+  if(ready)return;ready=true;
+  for(const [id] of APPS){if(id===me)continue;const u=url(id),sw=navigator.serviceWorker;
+    try{if(sw&&await sw.getRegistration(u))continue;if(!sw||!isSecureContext)throw 0;await sw.register(u+'sw.js',{scope:u,updateViaCache:'none'})}
+    catch{if(!await fetch(u,{method:'HEAD'}).then(r=>r.ok,()=>false)){ready=false;miss(id)}}}
+}
+async function go(e){
+  const a=e.target.closest('a');if(!a)return;
+  if(a.hasAttribute('aria-disabled'))return e.preventDefault();
+  if(a.dataset.id===me){e.preventDefault();return close(true)}
+  if(e.ctrlKey||e.metaKey||e.shiftKey||e.button)return close(); // opens a new tab or window
+  e.preventDefault();if(leaving)return;leaving=true;
+  // The app saves its work first. It returns false if the person wants to stay.
+  let ok=true;try{ok=await Promise.race([window.beforeSwitch?.(),new Promise(r=>setTimeout(r,8000))])}catch(x){console.warn(x)}
+  leaving=false;close();if(ok!==false)location.assign(a.href);
+}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-apps]');if(!b)return;if(menu&&!menu.hidden)close();else open(b,!e.detail)});
+document.addEventListener('pointerdown',e=>{if(menu&&!menu.hidden&&!e.target.closest?.('#appsw,[data-apps]'))close()},true);
+window.addEventListener('keydown',e=>{if(!menu||menu.hidden)return;
+  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close(true)}
+  else if(e.key==='Tab')close();
+  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopImmediatePropagation();const l=[...menu.children],i=l.indexOf(document.activeElement),d=e.key==='ArrowDown'?1:-1;l[i<0?(d>0?0:l.length-1):(i+d+l.length)%l.length].focus()}
+},true);
+window.addEventListener('resize',()=>close());window.addEventListener('pageshow',e=>{if(e.persisted){leaving=false;close()}});
+})();
+</script>
+<!-- App switcher end -->
