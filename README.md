@@ -20,4 +20,4 @@ Everything is stored in this browser only. Save important presentations as a pro
 
 `index.html` is built from `src/`: `npm install && npm run build`. `src/model.js` holds the themes and layouts. Tests: `python3 tests/test.py` (Playwright and Chrome).
 
-Includes PptxGenJS (MIT) and the fonts Hanken Grotesk, Source Serif 4, Outfit, Nunito and Barlow Condensed (SIL Open Font License).
+Includes PptxGenJS (MIT) and the fonts Hanken Grotesk, Source Serif 4, Outfit, Nunito and Barlow Condensed (SIL Open Font License). All licence texts and the privacy note are in `licences.txt`.
