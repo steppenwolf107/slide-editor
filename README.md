@@ -8,6 +8,7 @@ Open `index.html` from a web address, for example GitHub Pages. On an iPad use S
 
 ## What it does
 
+- **Tabs**: Format, Insert, Slide, Design and View, each with its own tools below. Selecting something on the slide opens Format, letting go returns to the tab from before.
 - **Slides**: 17 layouts, such as title, text, columns, comparison, picture left or right, whole-slide picture, picture wall, quote and big number. Changing the layout keeps the content.
 - **Themes**: 10 themes. Accent colour and fonts can be changed for the whole presentation, the background for each slide.
 - **On the slide**: text, pictures, shapes, lines and tables. Click to write, drag to move, pull the handles to resize. Things snap to the edges and centres of others. Pictures can be cropped with a double-click.

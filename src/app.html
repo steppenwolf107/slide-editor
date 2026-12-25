@@ -8,7 +8,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Slide Editor">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1f1f1d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f0f0ec" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#2d2d2a" media="(prefers-color-scheme: dark)">
 <style>
 :root{--top:calc(60px + env(safe-area-inset-top,0px));color-scheme:light dark;--bg:light-dark(#fff,#1f1f1d);--stage:light-dark(#dededa,#121211);--ink:light-dark(#1a1a18,#f1f1ee);--mute:light-dark(#5d5d58,#a9a9a2);--line:light-dark(#dcdcd7,#3a3a36);--field:light-dark(#f0f0ec,#2d2d2a);--acc:light-dark(#8a5a00,#f4bd55);--on:light-dark(#fff,#1d1403);--sel:#d98a00}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -23,12 +23,15 @@ svg.i{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 input:not([type=checkbox],[type=color],[type=range]),select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:7px;background:var(--bg);padding:8px 10px;font-size:16px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* iPadOS blurs the top of an installed app unless a fixed, opaque, full-width bar sits there */
-header{position:fixed;top:0;left:0;right:0;z-index:5;height:var(--top);background-color:var(--bg);display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) 8px calc(12px + env(safe-area-inset-left,0px));border-bottom:1px solid var(--line)}
-#deck{background:none;padding:0 8px;margin-right:auto;text-align:left;line-height:1.2;overflow:hidden}#deck b,#deck small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#deck b{font-weight:700}#deck small{font-size:13px;color:var(--mute);font-weight:400}
+header{position:fixed;top:0;left:0;right:0;z-index:5;height:var(--top);background-color:var(--field);display:flex;align-items:center;gap:6px;padding:calc(8px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) 8px calc(12px + env(safe-area-inset-left,0px));border-bottom:1px solid var(--line)}
+#deck{background:none;padding:0 8px;flex:0 1 auto;max-width:230px;text-align:left;line-height:1.2;overflow:hidden}#deck b,#deck small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#deck b{font-weight:700}#deck small{font-size:13px;color:var(--mute);font-weight:400}
 .sq{width:44px;padding:0;display:grid;place-items:center;flex:none;background:none}.wi{display:flex;align-items:center;gap:8px;flex:none}
 #bar{grid-area:bar;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:2px;padding:4px 10px;overflow-x:auto;scrollbar-width:none;background:var(--bg)}#bar>button{flex:none;background:none;padding:0 11px;font-size:15px;display:flex;align-items:center;gap:7px}#bar>button.sq{padding:0;justify-content:center}#bar>button[aria-pressed=true]{background:var(--ink)}#bar>hr{width:1px;height:26px;border:0;background:var(--line);margin:0 6px;flex:none}#bar>span{flex:none;font-size:14px;min-width:30px;text-align:center;font-variant-numeric:tabular-nums}#bar label{display:flex;align-items:center;gap:8px;font-size:14px;padding:0 8px;flex:none}#bar input[type=range]{width:120px;accent-color:var(--acc)}
+/* Tabs over the toolbar, as in Feder: the open one is joined with the toolbar below */
+#rt{display:flex;align-self:flex-end;align-items:flex-end;gap:2px;margin:0 auto -9px 6px;flex:none}#rt button{background:none;color:var(--mute);min-height:44px;padding:0 15px;font-size:15px;border-radius:9px 9px 0 0;border:1px solid transparent;border-bottom:0;white-space:nowrap}#rt button[aria-selected=true]{background:var(--bg);color:var(--ink);border-color:var(--line);font-weight:650}@media(hover:hover){#rt button:not([aria-selected=true]):hover{color:var(--ink)}}#rt button:focus-visible{outline-offset:-3px}
+#bar>.tip{color:var(--mute);font-size:15px;padding:0 8px;white-space:nowrap}
 .dot{width:20px;height:20px;border-radius:50%;border:1px solid var(--line);box-shadow:inset 0 0 0 1px #fff4;flex:none}
-@media(hover:hover){#bar>button:not([aria-pressed=true]):hover,.sq:hover,#deck:hover{background:var(--field)}}
+@media(hover:hover){#bar>button:not([aria-pressed=true]):hover,.sq:hover{background:var(--field)}header .sq:hover,#deck:hover{background:var(--line)}}
 #thumbs{grid-area:thumbs;border-right:1px solid var(--line);overflow:auto;background:var(--field);overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;padding:12px 14px 40px 30px;--w:140px}
 #thumbs .th{all:unset;box-sizing:border-box;position:relative;width:var(--w);height:calc(var(--w)*.5625);flex:none;cursor:pointer;border-radius:4px;touch-action:manipulation;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}#thumbs .deck{width:100%;height:100%;border-radius:4px;pointer-events:none;box-shadow:0 0 0 1px var(--line)}#thumbs .th[aria-current]{outline:3px solid var(--acc);outline-offset:2px}#thumbs .th:focus-visible{outline:3px dashed var(--acc);outline-offset:2px}
 #thumbs .th>b{position:absolute;right:calc(100% + 8px);top:0;font:600 13px/1 inherit;color:var(--mute);font-size:13px}#thumbs .th.drag{opacity:.4}#thumbs .th.at::before{content:"";position:absolute;left:0;right:0;top:-8px;height:4px;border-radius:2px;background:var(--acc)}#thumbs .th.after::before{top:auto;bottom:-8px}
@@ -57,6 +60,10 @@ dialog .li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-i
  body.kb{grid-template-rows:var(--top) 53px auto 0 minmax(0,1fr)}body.kb #thumbs{display:none}}
 @media(max-width:899px){#side{top:auto;left:0;right:0;width:auto;height:min(62dvh,560px);border-top:1px solid var(--line);border-left:0;box-shadow:0 -8px 30px #0003;translate:0 100%}#side.on{translate:0 0}}
 @media(max-width:599px){#present b,.wi b{display:none}#present{padding:0 12px}header{gap:0;padding-inline:8px}#pvw{padding:0}.lg{grid-template-columns:repeat(3,1fr)}}
+body.nn #notes{display:none}@media(max-width:899px) and (min-height:521px){body.nn{grid-template-rows:var(--top) 53px minmax(0,1fr) 92px 0}}@media(min-width:1100px){body.ns{grid-template-columns:184px minmax(0,1fr) 0}body.ns #side{display:none}}
+/* Not enough width for one row: the tabs get a row of their own. While typing on a touch screen only the tools stay. */
+@media(max-width:899px) and (min-height:521px),(max-width:599px){:root{--top:calc(104px + env(safe-area-inset-top,0px))}header{flex-wrap:wrap;align-content:flex-start;row-gap:0;padding-bottom:0}#deck{flex:1 1 0;max-width:none}#rt{order:9;flex:0 0 100%;margin:0;align-self:auto;gap:0;height:48px}#rt button{flex:1 1 auto;min-height:48px;padding:0 4px;border:0;border-bottom:3px solid transparent;border-radius:0;font-size:16px}#rt button[aria-selected=true]{background:none;border-bottom-color:var(--acc)}body.kb{--top:calc(60px + env(safe-area-inset-top,0px))}body.kb #rt{display:none}}
+@media(max-height:520px) and (min-width:600px) and (max-width:899px){#deck{display:none}#rt{margin-left:0}#rt button{padding:0 11px}}
 @media(max-height:520px){body{grid-template-columns:0 minmax(0,1fr) 0}#thumbs{display:none}#notes{display:none}#pvw{padding:8px}#side{height:100%;top:0;left:auto;width:330px}}
 @media print{body>*{display:none!important}html,body{display:block!important;height:auto!important;overflow:visible!important;background:none!important}body>#print{display:block!important}}
 </style>
@@ -67,6 +74,7 @@ dialog .li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-i
 <header>
 <button class="appsw-btn" id="apps" type="button" data-apps aria-haspopup="menu" aria-expanded="false" aria-label="Switch app" title="Switch app"><svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#8a5a00"/>/*{{LOGO}}*/</svg><svg class="appsw-car" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.500 3.500L5 7l3.500-3.500"/></svg></button>
 <button id="deck"><b>Slide Editor</b><small id="saved"></small></button>
+<div id="rt" role="tablist"></div>
 <button class="sq" id="undo"></button><button class="sq" id="redo"></button><button class="sq" id="sideB"></button>
 <button id="present" class="go wi"></button><button class="sq" id="more" aria-haspopup="true" aria-expanded="false"></button>
 </header>
