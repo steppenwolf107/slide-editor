@@ -1,97 +1,96 @@
 # Runs the app in Chrome: python3 tests/test.py [folder for pictures]
-import re,http.server,threading,functools,json,sys,os,io,zipfile,tempfile,struct,zlib
+import http.server,threading,functools,sys,os,re,zipfile,tempfile,struct,zlib,subprocess
 from playwright.sync_api import sync_playwright
 ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));OUT=sys.argv[1] if len(sys.argv)>1 else tempfile.mkdtemp()
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a):pass
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Q,directory=ROOT));threading.Thread(target=srv.serve_forever,daemon=True).start()
 URL=f'http://127.0.0.1:{srv.server_port}/';fails=[]
-def ok(name,c,info=''):
-    print('ok  ' if c else 'FAIL',name,'' if c else info);c or fails.append(name)
-import time
+def ok(n,c,i=''):print('ok  ' if c else 'FAIL',n,'' if c else i);c or fails.append(n)
 def wait(pg,js):
-    # polls, because the security policy of the app forbids eval in the page
-    for _ in range(80):
+    for _ in range(100):
         if pg.evaluate('!!('+js+')'):return
         pg.wait_for_timeout(100)
     raise SystemExit('waited too long for '+js)
-def png(w,h,rgb):
-    raw=b''.join(b'\0'+bytes(rgb)*w for _ in range(h));c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
+def png(w,h,a,b):
+    raw=b''.join(b'\0'+b''.join(bytes(a if (x//60+y//60)%2 else b) for x in range(w)) for y in range(h));c=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d))
     return b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b'')
-CR={'message':{'type':'journal-article','title':['Random effects <i>structure</i>'],'author':[{'given':'Dale J.','family':'Barr'},{'given':'Roger','family':'Levy'}],'container-title':['Journal of Memory and Language'],'issued':{'date-parts':[[2013,4]]},'volume':'68','issue':'3','page':'255-278','DOI':'10.1016/j.jml.2012.11.001','publisher':'Elsevier'}}
-def route(r):
-    u=r.request.url;h={'access-control-allow-origin':'*'}
-    if 'works?' in u:r.fulfill(json={'message':{'items':[CR['message']]}},headers=h)
-    elif '10.1016' in u:r.fulfill(json=CR,headers=h)
-    elif 'datacite' in u:r.fulfill(json={'data':{'attributes':{'doi':'10.48550/arxiv.1','titles':[{'title':'A preprint'}],'creators':[{'name':'Roe, Jane','givenName':'Jane','familyName':'Roe'}],'publicationYear':2021,'publisher':'arXiv','types':{'resourceTypeGeneral':'Preprint'}}}},headers=h)
-    else:r.fulfill(status=404,body='',headers=h)
+P1=os.path.join(OUT,'My photo (1).png');open(P1,'wb').write(png(2800,1400,(40,130,110),(60,160,140)));P2=os.path.join(OUT,'b.png');open(P2,'wb').write(png(500,600,(220,150,60),(200,120,40)))
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'),args=['--no-sandbox'])
-    x=b.new_context(viewport={'width':1440,'height':900},locale='en-GB',accept_downloads=True,service_workers='block');errs=[]
-    x.route(re.compile('^https://'),route);g=x.new_page();g.on('pageerror',lambda e:errs.append(str(e)));g.on('console',lambda m:m.type=='error' and '404' not in m.text and errs.append(m.text))
-    g.goto(URL);wait(g,'window.slides?.deck');ev=g.evaluate
-    fresh=lambda:ev('slides.fresh()');shot=lambda n:(g.wait_for_timeout(250),g.screenshot(path=f'{OUT}/{n}.png'))
-    ok('starts almost empty',ev('slides.deck.slides.length')==2,ev('slides.deck.slides.length'))
-    g.click('.cm-content');g.keyboard.press('Control+End');g.keyboard.type('Model\n\n$\\bet',delay=15);g.wait_for_timeout(300);shot('1-suggest')
-    ok('suggests LaTeX',g.locator('.cm-tooltip-autocomplete li').first.inner_text().startswith('\\beta'));g.keyboard.press('Enter');g.keyboard.type('_1$');fresh()
-    ok('formula shown',ev("slides.deck.slides[1].html.includes('katex')"))
-    # own commands and formula dialog
-    g.keyboard.press('Escape');g.click('#tools button[title^="Insert a formula"]');g.fill('#fT','\\frac{1}{2}');shot('2-formula');g.click('dialog button.go');fresh();ok('formula block',ev('slides.cur.src').rstrip().endswith('$$\n\\frac{1}{2}\n$$'),ev('slides.cur.src'))
-    # pictures
-    big=os.path.join(OUT,'My photo (1).png');open(big,'wb').write(png(3000,1500,(40,130,110)));sm=os.path.join(OUT,'map.png');open(sm,'wb').write(png(600,400,(220,150,60)))
-    with g.expect_file_chooser() as f:g.click('#tools button[title="Insert pictures"]')
-    f.value.set_files([big]);wait(g,"slides.cur.files.size==1&&slides.cur.src.includes('My-photo')");fresh()
-    i=ev("(()=>{const f=[...slides.cur.files][0];return[f[0],f[1].w]})()");ok('photo scaled and named',i==['My-photo-1.png',2560],i)
-    g.wait_for_timeout(300);box=g.locator('#pv').bounding_box();z=box['width']/1280
-    fig=ev("(()=>{const i=document.querySelector('#pvs').shadowRoot.querySelector('.fig img').getBoundingClientRect();return[i.x+i.width/2,i.y+i.height/2,i.width]})()")
-    g.mouse.click(fig[0],fig[1]);ok('picture bar opens',g.locator('#img').is_visible());shot('3-picture')
-    g.mouse.move(fig[0],fig[1]);g.mouse.down();g.mouse.move(fig[0]+90,fig[1]-60,steps=6);shot('4-drag');g.mouse.up();g.wait_for_timeout(400);s=ev('slides.cur.src');ok('drag makes it free','.absolute' in s and 'left=' in s,s[-300:])
-    w0=ev("+slides.deck.imgs[0].kv.width");c=g.locator('#sel i[data-h=se]').bounding_box();g.mouse.move(c['x']+15,c['y']+15);g.mouse.down();g.mouse.move(c['x']-65,c['y']-25,steps=5);g.mouse.up();g.wait_for_timeout(400);w1=ev("+slides.deck.imgs[0].kv.width");ok('resize',w1<w0-50,(w0,w1))
-    c=g.locator('#sel i[data-h=s]').bounding_box();g.mouse.move(c['x']+15,c['y']+15);g.mouse.down();g.mouse.move(c['x']+15,c['y']-30,steps=5);g.mouse.up();g.wait_for_timeout(400);ok('crop',ev("+slides.deck.imgs[0].kv.height")>0)
-    g.fill('#iCap','A caption');g.press('#iCap','Tab');g.fill('#iCred','Photo: J. Test, CC BY 4.0');g.press('#iCred','Tab');g.wait_for_timeout(400);ok('caption and credit',ev("slides.deck.slides[1].html.includes('A caption')&&slides.deck.slides[1].html.includes('CC BY 4.0')"));shot('5-free')
-    for k in('right','full','text'):
-        g.click(f'#img [data-l={k}]');g.wait_for_timeout(500);s=ev('slides.cur.src');h=ev('slides.deck.slides[1].html')
-        ok('placement '+k,{'right':'half-right' in h,'full':'over' in h.split('>')[0],'text':'background-image' not in s and '![' in s}[k],s[-400:]);shot('6-'+k)
-    ok('caption survives','A caption' in ev('slides.cur.src'));
-    # sources
-    g.click('#tabs button:has-text("Sources")');g.fill('#sQ','https://doi.org/10.1016/j.jml.2012.11.001');g.press('#sQ','Enter');wait(g,'slides.lib.length==1');ok('DOI lookup',ev('slides.lib[0].key')=='barr2013',ev('JSON.stringify(slides.lib)'))
-    g.fill('#sQ','10.48550/arXiv.1');g.press('#sQ','Enter');wait(g,'slides.lib.length==2');ok('DataCite lookup',ev('slides.lib[1].f.author')=='Roe, Jane')
-    g.fill('#sQ','random effects structure');g.press('#sQ','Enter');g.wait_for_selector('[data-a]');shot('7-search');g.click('[data-a]');ok('no duplicates',ev('slides.lib.length')==2);g.click('#sX')
-    g.fill('#sQ','@book{x1, title={T{\\"u}r}, author={M{\\"u}ller, Eva}, year=2020}');g.press('#sQ','Enter');g.wait_for_timeout(200);ok('BibTeX paste',ev("Slides.plain(slides.lib[2].f.title)")=='Tür')
-    g.click('[data-c=barr2013]');fresh();g.wait_for_timeout(200);ok('cite',ev("slides.deck.cited.join()")=='barr2013');ok('reference slide',ev("slides.deck.slides.at(-1).title")=='References');shot('8-sources')
-    g.select_option('#sSty','ieee');fresh();ok('IEEE',ev("slides.deck.slides.at(-1).html.includes('[1]')"))
-    g.click('#sNew');g.fill('[name=f_title]','By hand');g.fill('[name=f_author]','{Office for Water}');g.fill('[name=f_year]','2022');g.click('dialog button.go');ok('enter by hand',ev("slides.lib.at(-1).key")=='officeforwater2022',ev("slides.lib.at(-1).key"))
-    # design, slides
-    g.click('#tabs button:has-text("Design")');g.click('[data-t=dark]');g.wait_for_timeout(300);g.fill('[data-m=title]','Water: "a" test');g.press('[data-m=title]','Tab');fresh();ok('design',ev("slides.deck.theme=='dark'&&slides.deck.title=='Water: \"a\" test'"),ev('slides.cur.src.slice(0,300)'));shot('9-design');g.click('[data-t=default]')
-    g.click('#tabs button:has-text("Text")');n=ev('slides.deck.slides.length');g.click('#tools button[title="New slide"]');g.click('#pop button:has-text("Two columns")');g.wait_for_timeout(400);ok('new slide',ev('slides.deck.slides.length')==n+1);t=ev('slides.deck.slides.map(s=>s.title)');g.click('#nUp');g.wait_for_timeout(400);t2=ev('slides.deck.slides.map(s=>s.title)');ok('move slide',t2[1]==t[2] and t2[2]==t[1],(t,t2))
-    g.click('#nCopy');g.wait_for_timeout(300);g.click('#nBin');g.wait_for_timeout(300);ok('copy and delete',ev('slides.deck.slides.length')==n+1)
+    b=p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'),args=['--no-sandbox']);errs=[]
+    def new(w,h,**k):
+        c=b.new_context(viewport={'width':w,'height':h},service_workers='block',accept_downloads=True,**k);g=c.new_page();g.on('pageerror',lambda e:errs.append(str(e)));g.on('console',lambda m:m.type=='error' and '404' not in m.text and errs.append(m.text));g.goto(URL);wait(g,'window.slides?.ready');return c,g
+    x,g=new(1440,900,locale='en-GB');ev=g.evaluate;shot=lambda n:(g.wait_for_timeout(200),g.screenshot(path=f'{OUT}/{n}.png'))
+    E=lambda r,n=0:g.locator(f'#pvs .r-{r}').nth(n);cur='slides.D.slides[slides.at]'
+    ok('starts with one title slide',ev('slides.D.slides.length')==1);shot('01-start')
+    E('title').click();g.keyboard.type('Water supply 2027');g.keyboard.press('Tab');g.keyboard.type('Planning and next steps');g.keyboard.press('Escape');ok('named after the title slide',ev('slides.D.title')=='Water supply 2027');ok('type on slide',ev(cur+'.els.map(e=>e.html)')==['<p>Water supply 2027</p>','<p>Planning and next steps</p>'],ev(cur+'.els'))
+    g.click('#add');shot('02-layouts');g.click('#pop button:has-text("Title and text")');ok('new slide',ev('slides.at')==1)
+    E('title').click();g.keyboard.type('Goals');g.keyboard.press('Tab');g.keyboard.type('First');g.keyboard.press('Enter');g.keyboard.type('Second');g.keyboard.press('Enter');g.keyboard.press('Tab');g.keyboard.type('Deeper');g.wait_for_timeout(800);h=ev(cur+'.els[1].html');ok('bullets with levels',h=='<ul><li>First</li><li>Second<ul><li>Deeper</li></ul></li></ul>',h)
+    for _ in range(6):g.keyboard.press('Shift+ArrowLeft')
+    g.click('#bar [title=Bold]');g.keyboard.press('Escape');ok('bold for marked words','<b>Deeper</b>' in ev(cur+'.els[1].html'),ev(cur+'.els[1].html'))
+    g.click('#bar [title=Larger]');s1=ev(cur+'.els[1].s.size');ok('size',s1>28,s1);g.click('#undo');ok('undo',ev(cur+'.els[1].s?.size')is None);g.click('#redo');ok('redo',ev(cur+'.els[1].s.size')==s1)
+    # move and resize
+    t=E('body').locator('li').first.bounding_box();g.mouse.move(t['x']+20,t['y']+10);g.mouse.down();g.mouse.move(t['x']+120,t['y']+70,steps=6);g.mouse.up();bx=ev(cur+'.els[1].box');ok('drag',bx and bx[0]>72 and bx[1]>164,bx);shot('03-moved')
+    hd=g.locator('#ov [data-h=nw]').bounding_box();g.mouse.move(hd['x']+16,hd['y']+16);g.mouse.down();g.mouse.move(hd['x']+200,hd['y']+150,steps=6);g.mouse.up();b2=ev(cur+'.els[1].box');ok('resize',b2[2]<bx[2]-100 and b2[3]<bx[3]-100,(bx,b2))
+    g.click('#bar [title=Arrange]');g.click('#pop button:has-text("Back to the layout")');ok('back to the layout',not ev(cur+'.els[1].box'))
+    # layout change keeps content
+    g.click('#pLay button:has-text("Picture on the right")');ok('layout change keeps text','First' in ev(cur+".els.find(e=>e.ph=='body0').html") and 'Goals' in ev(cur+".els.find(e=>e.ph=='title0').html"))
+    with g.expect_file_chooser() as f:g.locator('#pvs .pic').click()
+    f.value.set_files([P1]);wait(g,cur+".els.some(e=>e.f)");ok('picture in place, scaled',ev("[...slides.files.values()][0].w")==2560);g.wait_for_timeout(200);shot('04-picture')
+    g.locator('#pvs .pic').dblclick();g.locator('#bar input[type=range]').fill('2');q=g.locator('#pvs .pic').bounding_box();g.mouse.move(q['x']+60,q['y']+90);g.mouse.down();g.mouse.move(q['x']+140,q['y']+120,steps=5);g.mouse.up();e=ev(cur+".els.find(e=>e.f)");ok('crop',e['z']==2 and e['px']<50,e);g.click('#bar button:has-text("Done")')
+    g.click('#pLay button:has-text("Whole-slide picture")');ok('whole-slide layout keeps picture and text',ev(cur+".els.some(e=>e.ph=='pic0'&&e.f)") and 'First' in ev('JSON.stringify('+cur+')'));shot('05-full');g.click('#undo')
+    # shapes, line, table, text box, second picture by drop place
+    g.keyboard.press('Escape');g.click('#thumbs .th >> nth=1');g.keyboard.press('Control+m');g.click('#pLay button:has-text("Title only")');E('title').click();g.keyboard.type('Shapes & table');g.keyboard.press('Escape');g.keyboard.press('Escape')
+    g.click('#bar button:has-text("Shape")');shot('06-shapes');g.click('#pop button:has-text("Rounded")');g.keyboard.press('Enter');g.keyboard.type('Box');g.keyboard.press('Escape')
+    for _ in range(30):g.keyboard.press('ArrowLeft')
+    g.keyboard.press('Escape');g.click('#bar button:has-text("Shape")');g.click('#pop button:has-text("Line with arrow")');n=g.locator('#ov [data-h=se]').bounding_box();g.mouse.move(n['x']+16,n['y']+16);g.mouse.down();g.mouse.move(n['x']-10,n['y']-90,steps=6);g.mouse.up();l=ev(cur+'.els.at(-1)');ok('line turns',l.get('flip')==True and l['box'][3]>50,l)
+    g.click('#bar button:has-text("Fill")') if g.locator('#bar button:has-text("Fill")').count() else None
+    g.keyboard.press('Escape');g.keyboard.press('Escape');g.click('#bar button:has-text("Table")');g.keyboard.press('Enter');g.wait_for_timeout(100)
+    if not g.locator('#pvs table[contenteditable=true]').count():g.locator('#pvs table').click()
+    g.locator('#pvs th').first.click()
+    for t in('Area','2025','2026','North','12','14'):g.keyboard.type(t);g.keyboard.press('Tab')
+    g.click('#bar button:has-text("Rows, columns")');g.click('#pop button:has-text("Add column")');g.keyboard.press('Escape');r=ev(cur+'.els.at(-1).rows');ok('table',r[0]==['Area','','2025','2026'] and r[1]==['North','','12','14'],r);ev(cur+".els.at(-1).box=[72,430,1136,200]");g.keyboard.press('ArrowDown');shot('07-table')
+    g.keyboard.press('Escape');g.click('#bar button:has-text("Text")');g.keyboard.type('Free text');g.keyboard.press('Escape');ok('text box',ev(cur+'.els.at(-1).html')=='<p>Free text</p>',ev(cur+'.els.at(-1)'));n=ev(cur+'.els.length');g.keyboard.press('Control+c');g.keyboard.press('Control+v');ok('copy and paste',ev(cur+'.els.length')==n+1,ev(cur+'.els.length'));g.keyboard.press('Delete');ok('delete',ev(cur+'.els.length')==n)
+    g.click('#bar [title^="Show on click"]') if ev('slides.sel.length') else (E('text').click(),g.keyboard.press('Escape'),g.click('#bar [title^="Show on click"]'));g.click('#pop button:has-text("Appears on click")')
+    # long text shrinks
+    g.keyboard.press('Escape');g.keyboard.press('Control+m');g.click('#pLay button:has-text("Two columns")');E('body').click()
+    for i in range(16):g.keyboard.type(f'Point number {i} with some words');g.keyboard.press('Enter')
+    g.keyboard.press('Escape');k=ev("getComputedStyle(document.querySelector('#pvs .r-body')).getPropertyValue('--k')");ok('long text shrinks',k and float(k)<.9,k);g.fill('#nt','My note');g.press('#nt','Tab');ok('notes',ev(cur+'.notes')=='My note')
+    # drag slides
+    a=ev('slides.D.slides.map(s=>s.id)');t=g.locator('#thumbs .th');p0=t.nth(3).bounding_box();p1=t.nth(1).bounding_box();g.mouse.move(p0['x']+50,p0['y']+30);g.mouse.down();g.mouse.move(p1['x']+50,p1['y']+10,steps=8);g.mouse.up();c2=ev('slides.D.slides.map(s=>s.id)');ok('drag slides',c2==[a[0],a[3],a[1],a[2]],(a,c2));g.click('#undo')
+    # themes, layouts: every combination renders without overflow
+    g.click('#tabs button:has-text("Theme")');g.wait_for_timeout(300);shot('08-themes');g.click('#pDes button:has-text("Water")');ok('theme',ev('slides.D.theme')=='wasser');g.locator('#pDes .sw button[aria-label="#a8325e"]').click();ok('accent',ev('slides.D.accent')=='#a8325e');g.click('#undo');g.wait_for_timeout(200)
     # present
-    g.click('#present');g.wait_for_timeout(500);R="document.querySelector('#show').shadowRoot";ok('presents',ev(R+".querySelector('.s.on')!=null"));g.keyboard.press('ArrowRight');g.keyboard.press('ArrowRight');shot('10-present');g.keyboard.press('o');shot('11-overview');g.keyboard.press('o')
+    g.click('#thumbs .th >> nth=2');g.keyboard.press('Control+Enter');g.wait_for_timeout(500);ok('presents',g.locator('#show .s.on').count()==1);ok('hidden until click',g.locator('#show .s.on .off').count()==1);g.mouse.click(1000,450);g.wait_for_timeout(300);ok('appears on click',g.locator('#show .s.on .off').count()==0);shot('09-present');g.keyboard.press('o');shot('10-overview');g.keyboard.press('o')
     with x.expect_page() as pp:g.keyboard.press('s')
-    pp.value.wait_for_selector('#a .s');pp.value.screenshot(path=OUT+'/12-speaker.png');pp.value.close();g.keyboard.press('Escape');g.wait_for_timeout(300)
-    if ev("!document.querySelector('#show').hidden"):g.keyboard.press('Escape');g.wait_for_timeout(200)
-    ok('presenting ends',ev("document.querySelector('#show').hidden"))
-    # files
+    pp.value.wait_for_selector('#a .s');pp.value.screenshot(path=OUT+'/11-speaker.png');pp.value.close();g.keyboard.press('Escape');g.wait_for_timeout(300)
+    if g.locator('#show').is_visible():g.keyboard.press('Escape');g.wait_for_timeout(200)
+    ok('presenting ends',g.locator('#show').is_hidden())
     def dl(t):
         g.click('#more')
-        with g.expect_download() as d:g.click(f'#menu button:has-text("{t}")')
-        f=os.path.join(OUT,d.value.suggested_filename);d.value.save_as(f);return f
-    f=dl('Save project');z=zipfile.ZipFile(f);ok('project file',z.testzip() is None and {'slides.qmd','refs.bib','credits.json','My-photo-1.png'}<=set(z.namelist()),z.namelist())
-    H=dl('Save as web page');q=x.new_page();er=[];q.on('pageerror',lambda e:er.append(str(e)));q.goto('file://'+H);q.wait_for_timeout(500);q.keyboard.press('ArrowRight');q.wait_for_timeout(300);q.screenshot(path=OUT+'/13-export.png');ok('web page works alone',not er and q.evaluate("document.querySelectorAll('.s.on').length")==1 and '#2' in q.url,er);q.emulate_media(media='print');q.pdf(path=OUT+'/deck.pdf',prefer_css_page_size=True);q.close()
-    from subprocess import run,PIPE
-    pg=run(['pdfinfo',OUT+'/deck.pdf'],stdout=PIPE,text=True).stdout;ok('PDF one page per slide',f"Pages:           {ev('slides.deck.slides.length')}" in pg.replace('\t',' '),pg)
-    src=ev('slides.cur.src');g.set_input_files('#fOpen',f);wait(g,"slides.cur.files.size==1");g.wait_for_timeout(500);ok('project opens again',ev('slides.cur.src')==src and ev('Object.keys(slides.cur.credits).length')==1)
-    # reload keeps everything
-    g.wait_for_timeout(900);g.reload();wait(g,'window.slides?.deck');g.wait_for_timeout(400);ok('kept after reload',ev('slides.cur.src')==src and ev('slides.cur.files.size')==1 and ev('slides.lib.length')==4)
-    # Beamer, harmful HTML
-    t=os.path.join(OUT,'b.tex');open(t,'w').write('\\documentclass{beamer}\n\\title{B}\n\\begin{document}\n\\begin{frame}{One}\n\\begin{itemize}\n\\item a \\cite{barr2013}\n\\end{itemize}\n\\end{frame}\n\\end{document}\n');g.set_input_files('#fOpen',t);wait(g,"slides.deck?.title=='B'");ok('Beamer opens',ev("slides.deck.slides[1].title=='One'&&slides.deck.cited.length==1"))
-    t=os.path.join(OUT,'x.qmd');open(t,'w').write('## A <img src=x onerror="window.pwn=1">\n\n<script>window.pwn=1</script><a href="javascript:window.pwn=1">l</a>\n\n![<img src=x onerror=window.pwn=1>](a.png){credit="<img src=x onerror=window.pwn=1>"}\n\n::: {.notes}\n<img src=x onerror=window.pwn=1>\n:::\n\n$\\href{javascript:window.pwn=1}{x}$ [@"<img/src=x/onerror=window.pwn=1>"]\n');g.set_input_files('#fOpen',t);wait(g,"slides.deck?.slides[0]?.title.startsWith('A')");g.wait_for_timeout(400);h=ev('''slides.whole().then(h=>{const d=new DOMParser().parseFromString(h,'text/html');return[...d.querySelectorAll('*')].flatMap(n=>[...n.attributes].filter(a=>/^on/i.test(a.name)||/^\\s*javascript:/i.test(a.value)&&/href|src/i.test(a.name)).map(a=>n.outerHTML.slice(0,200))).concat(d.querySelectorAll('script').length==1?[]:['script'])})''');h2=ev("(()=>{const m=slides.deck.slides.map(s=>s.notes).join('');return /<[^>]*\\son\\w+=/i.test(m)})()");ok('harmful HTML removed',not ev('window.pwn') and not h and not h2,(h,h2))
-    g.click('#more');g.click('#menu button:has-text("example")');wait(g,"slides.deck?.title.startsWith('Reading')");g.wait_for_timeout(700);shot('14-example');g.click('#nNext');g.wait_for_timeout(200)
-    # tablet, phone, German, dark
-    for n,w,h,dark in(('ipad',834,1194,False),('ipad-land',1194,834,True),('phone',390,844,False),('4k',2560,1440,False)):
-        c=b.new_context(viewport={'width':w,'height':h},locale='de-CH',color_scheme='dark' if dark else 'light',has_touch=w<1200,is_mobile=w<1200,device_scale_factor=1,service_workers='block');q=c.new_page();q.on('pageerror',lambda e:errs.append(str(e)));q.goto(URL);wait(q,'window.slides?.deck');q.click('#more');q.click('#menu button:has-text("Beispiel")');wait(q,"slides.deck?.title.startsWith('Ein ')");q.wait_for_timeout(600);q.click('#nNext');q.click('#nNext');q.wait_for_timeout(300);q.screenshot(path=f'{OUT}/20-{n}.png')
-        q.click('#tabs button:has-text("Quellen")');q.wait_for_timeout(200);q.screenshot(path=f'{OUT}/21-{n}.png');ok('no sideways scroll '+n,q.evaluate('document.documentElement.scrollWidth<=innerWidth'))
-        for t in('Bilder','Design'):q.click(f'#tabs button:has-text("{t}")')
-        q.wait_for_timeout(200);q.screenshot(path=f'{OUT}/22-{n}.png');c.close()
+        with g.expect_download(timeout=60000) as d:g.click(f'#menu button:has-text("{t}")')
+        f=os.path.join(OUT,re.sub(r'.*\.','deck.',d.value.suggested_filename));d.value.save_as(f);return f
+    Z=dl('Save project');ok('project file',{'deck.json','pictures/My-photo-1.png'}==set(zipfile.ZipFile(Z).namelist()),zipfile.ZipFile(Z).namelist())
+    H=dl('Web page');q=x.new_page();er=[];q.on('pageerror',lambda e:er.append(str(e)));q.goto('file://'+H);q.wait_for_timeout(500);q.keyboard.press('ArrowRight');q.wait_for_timeout(500);q.screenshot(path=OUT+'/12-web.png');ok('web page works alone',not er and q.locator('.s.on').count()==1,er);q.pdf(path=OUT+'/deck.pdf',prefer_css_page_size=True);q.close();ok('PDF one page per slide',re.search(r'Pages:\s+4\b',subprocess.run(['pdfinfo',OUT+'/deck.pdf'],capture_output=True,text=True).stdout))
+    X=dl('PowerPoint');ok('PowerPoint file',len([n for n in zipfile.ZipFile(X).namelist() if re.match(r'ppt/slides/slide\d',n)])==4)
+    d0=ev('JSON.stringify(slides.D.slides)');g.set_input_files('#fOpen',Z);g.wait_for_timeout(1200);ok('project opens again',ev('JSON.stringify(slides.D.slides)')==d0 and ev('slides.files.size')==1);g.wait_for_timeout(900);g.reload();wait(g,'window.slides?.ready');ok('kept after reload',ev('JSON.stringify(slides.D.slides)')==d0)
+    # all layouts and themes, filled
+    r=ev('''()=>{const F=[...slides.files.keys()][0],k=new Map(),o={url:()=>slides.files.get(F).url,k,n:7},tx={title:'Water supply in the region',sub:'Planning and next steps',body:'<ul><li>First point with a few words</li><li>Second point<ul><li>One level deeper</li></ul></li><li>Third point</li></ul>',label:'Heading',cap:'Caption of the picture',quote:'Good water needs good planning, and planning needs good data.',number:'87 %'};let h='';const low=[];
+      for(const l of LAYOUTS.concat(THEMES.flatMap(()=>[]))){}
+      const mk=(l,i)=>({id:'q'+i,layout:l.id,els:l.slots.map((q,j)=>({id:'q'+i+'-'+j,t:q.role=='pic'?'pic':'text',role:q.role,ph:q.k,f:F,html:q.role=='body'?tx.body:'<p>'+(tx[q.role]||'')+'</p>'}))});
+      LAYOUTS.forEach((l,i)=>h+=slideHtml({theme:'klar',nums:1,slides:[]},mk(l,i),o));THEMES.forEach((t,i)=>{for(const l of['title','two','number'])h+=slideHtml({theme:t.id,nums:1,footer:'Footer',slides:[]},mk(LAYOUTS.find(x=>x.id==l),t.id+l),o);for(const k of['page','title']){const p=palette({theme:t.id},{layout:k=='page'?'text':'title'});for(const c of['ink','mute','acc'])if(contrast(p[c].slice(0,7),p.bg)<(c=='acc'?3:4.5))low.push([t.id,k,c])}});
+      document.body.insertAdjacentHTML('beforeend','<div id="ALL" style="position:fixed;inset:0;z-index:99;background:#777;display:grid;grid-template-columns:repeat(8,1fr);gap:4px;overflow:hidden">'+h.replace(/<section/g,'<div class="deck" style="aspect-ratio:16/9;overflow:hidden"><section').replace(/<\\/section>/g,'</section></div>')+'</div>');const bad=[];for(const s of document.querySelectorAll('#ALL .s')){s.style.transform='scale('+s.parentNode.clientWidth/1280+')';for(const e of s.querySelectorAll('.tx')){const k=fitText(e);if(k<1)bad.push([e.dataset.id,k])}}return[low,bad]}''');ok('colours readable in all themes',not r[0],r[0]);print('    shrunk:',r[1]);g.set_viewport_size({'width':2400,'height':1000});g.wait_for_timeout(300);ev("document.querySelectorAll('#ALL .s').forEach(s=>s.style.transform='scale('+s.parentNode.clientWidth/1280+')')");shot('15-all');ev("document.querySelector('#ALL').remove()");g.set_viewport_size({'width':1440,'height':900})
+    # harmful project
+    bad='{"title":"x</script><script>window.pwn=1</script>","theme":"klar","slides":[{"id":"\\"><img src=x onerror=window.pwn=1>","layout":"text","bg":{"c":"red;}<img>"},"notes":"<img src=x onerror=window.pwn=1>","els":[{"id":"a","t":"text","role":"title","ph":"title0","html":"<img src=x onerror=window.pwn=1><a href=\\"javascript:window.pwn=1\\">l</a>","s":{"color":"red\\"><img src=x onerror=window.pwn=1>","size":"40"}},{"t":"pic","f":"\\"><img src=x onerror=window.pwn=1>","ph":"zz","round":"1\\"><img src=x>"}]}]}'
+    B=os.path.join(OUT,'bad.zip');zipfile.ZipFile(B,'w').writestr('deck.json',bad);g.set_input_files('#fOpen',B);g.wait_for_timeout(500);n=ev("slides.whole().then(h=>[...new DOMParser().parseFromString(h,'text/html').querySelectorAll('*')].filter(n=>[...n.attributes].some(a=>/^on/i.test(a.name)||/^javascript:/i.test(a.value))||n.localName=='script').length)");ok('harmful project is harmless',n==1 and not ev('window.pwn') and ev('slides.D.title').startswith('x<'),n)
+    x.close()
+    # taking over presentations of the first version
+    c,g=new(1280,800,locale='de-CH');g.evaluate("""()=>new Promise(r=>{localStorage.clear();const q=indexedDB.open('slide-editor',1);q.onupgradeneeded=()=>['decks','files','kv'].forEach(s=>q.result.createObjectStore(s));q.onsuccess=()=>{const t=q.result.transaction('decks','readwrite');t.objectStore('decks').put({id:'o',t:1,src:'---\\ntitle: "Alt"\\n---\\n\\n## Eins\\n\\n- a **b**\\n- c\\n\\n# Teil\\n'},'o');t.oncomplete=()=>{q.result.close();r()}}})""");g.reload();wait(g,'window.slides?.ready');ok('old presentation taken over',g.evaluate("slides.D.title=='Alt'&&slides.D.slides.length==3&&slides.D.slides[1].els[1].html.includes('<b>b</b>')"),g.evaluate('JSON.stringify(slides.D)'));c.close()
+    # sizes
+    for n,w,h,dark in(('ipad',834,1194,0),('ipad-land',1194,834,1),('phone',390,844,0),('phone-land',844,390,0),('4k',2560,1440,0)):
+        c,g=new(w,h,locale='de-CH',color_scheme='dark' if dark else 'light',has_touch=w<1200,is_mobile=w<1200);g.set_input_files('#fOpen',Z);g.wait_for_timeout(900);g.evaluate('slides.go(1)');g.wait_for_timeout(300);g.screenshot(path=f'{OUT}/20-{n}.png')
+        if w<1200:
+            r=g.locator('#pvs .r-title').bounding_box();g.touchscreen.tap(r['x']+40,r['y']+r['height']/3);g.wait_for_timeout(200);ok('tap edits '+n,g.locator('#pvs [contenteditable=true]').count()==1);w<1100 and g.click('#sideB');g.wait_for_timeout(350);g.click('#tabs button:has-text("Design")');g.wait_for_timeout(300);g.screenshot(path=f'{OUT}/21-{n}.png')
+        ok('no sideways scroll '+n,g.evaluate('document.documentElement.scrollWidth<=innerWidth'));c.close()
     ok('no errors',not errs,errs);b.close()
 print('failed:',fails or 'none');sys.exit(bool(fails))

@@ -2,7 +2,7 @@
 // so a new version shows up at the next start. Without a connection the stored copy opens.
 // Raise VERSION when the file list changes.
 const PREFIX = 'slide-editor-';
-const VERSION = PREFIX + 'v1';
+const VERSION = PREFIX + 'v2';
 const FILES = ['./', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 const scope = self.registration.scope;

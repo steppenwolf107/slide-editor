@@ -1,6 +1,6 @@
 # slide-editor
 
-Presentations with LaTeX formulas, cited sources and pictures, in one HTML file. Nothing is sent to a server. Only the search for sources asks Crossref and DataCite.
+A presentation editor in one HTML file. Pick a theme and a layout, click on the slide and type. Nothing is sent to a server.
 
 ## Start
 
@@ -8,17 +8,16 @@ Open `index.html` from a web address, for example GitHub Pages. On an iPad use S
 
 ## What it does
 
-- **Text**: Markdown in the slide syntax of Quarto. `##` starts a slide, `#` a section. The slide appears next to the text at once. Simple Beamer files (`.tex`) open too.
-- **Formulas**: LaTeX between `$` or `$$`, own commands with `\newcommand`, suggestions after a backslash, and a formula window with templates. TikZ and LaTeX packages do not work.
-- **Sources**: one library for all presentations. Add by DOI, title search, BibTeX, RIS or CSL JSON (Zotero). Cite with `[@key]` or `\cite{key}`. APA or IEEE, short source at the foot of the slide, list of references at the end.
-- **Pictures**: drop, paste or choose. Tap a picture on the slide to drag, resize or crop it, or to show it on the whole slide or one half. Each picture keeps its credit. A slide with all credits can be added. Photos are scaled to 2560 px and lose their GPS position.
-- **Presenting**: arrow keys or swipe, O overview, S speaker view, F full screen, B black. A tap on a picture enlarges it.
-- **Files**: project (`.zip` with `slides.qmd`, `refs.bib` and the pictures, which Quarto can render), web page (one offline HTML file), PDF.
+- **Slides**: 17 layouts, such as title, text, columns, comparison, picture left or right, whole-slide picture, picture wall, quote and big number. Changing the layout keeps the content.
+- **Themes**: 10 themes. Accent colour and fonts can be changed for the whole presentation, the background for each slide.
+- **On the slide**: text, pictures, shapes, lines and tables. Click to write, drag to move, pull the handles to resize. Things snap to the edges and centres of others. Pictures can be cropped with a double-click.
+- **Presenting**: speaker view with notes and time (S), overview (O), full screen (F), black screen (B), transitions, and content that appears on click.
+- **Files**: PowerPoint, PDF, a web page that works offline, and a project file (`.zip`) that opens here again. PowerPoint files use standard fonts, since the fonts of the themes are not on every computer. PowerPoint files cannot be opened here.
 
-Everything is stored in this browser only. Save important presentations as a project.
+Everything is stored in this browser only. Save important presentations as a project. Photos are scaled to 2560 px and lose their GPS position.
 
 ## Development
 
-`index.html` is built from `src/`: `npm install && npm run build`. Tests: `python3 tests/test.py` (Playwright and Chrome). `src/engine.js` is also in the R IDE, between "Slide engine start" and "Slide engine end".
+`index.html` is built from `src/`: `npm install && npm run build`. `src/model.js` holds the themes and layouts. Tests: `python3 tests/test.py` (Playwright and Chrome).
 
-Includes KaTeX, marked and CodeMirror (MIT), Hanken Grotesk, Source Serif 4 and the KaTeX fonts (SIL Open Font License).
+Includes PptxGenJS (MIT) and the fonts Hanken Grotesk, Source Serif 4, Outfit, Nunito and Barlow Condensed (SIL Open Font License).

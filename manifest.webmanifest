@@ -2,7 +2,7 @@
   "id": "/slide-editor/",
   "name": "Slide Editor",
   "short_name": "Slide Editor",
-  "description": "Presentations with LaTeX formulas, sources and pictures in the browser.",
+  "description": "Presentations with themes and layouts in the browser.",
   "start_url": "./",
   "scope": "/",
   "display": "standalone",
