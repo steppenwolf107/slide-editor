@@ -96,7 +96,7 @@ with sync_playwright() as p:
     for n,w,h,dark in(('ipad',834,1194,0),('ipad-land',1194,834,1),('phone',390,844,0),('phone-land',844,390,0),('4k',2560,1440,0)):
         c,g=new(w,h,locale='de-CH',color_scheme='dark' if dark else 'light',has_touch=w<1200,is_mobile=w<1200);g.set_input_files('#fOpen',Z);g.wait_for_timeout(900);g.evaluate('slides.go(1)');g.wait_for_timeout(300);g.screenshot(path=f'{OUT}/20-{n}.png')
         if w<1200:
-            r=g.locator('#pvs .r-title').bounding_box();g.touchscreen.tap(r['x']+40,r['y']+r['height']/3);g.wait_for_timeout(200);ok('tap edits '+n,g.locator('#pvs [contenteditable=true]').count()==1);w<1100 and g.click('#sideB');g.wait_for_timeout(350);g.click('#tabs button:has-text("Design")');g.wait_for_timeout(300);g.screenshot(path=f'{OUT}/21-{n}.png')
+            r=g.locator('#pvs .r-title').bounding_box();g.touchscreen.tap(r['x']+40,r['y']+r['height']/3);g.wait_for_timeout(200);ok('tap edits '+n,g.locator('#pvs [contenteditable=true]').count()==1);w<1100 and (g.click('#sideB') if g.locator('#sideB').is_visible() else (g.click('#more'),g.locator('#menu button.nar').nth(1).click()));g.wait_for_timeout(350);g.click('#tabs button:has-text("Design")');g.wait_for_timeout(300);g.screenshot(path=f'{OUT}/21-{n}.png')
         ok('no sideways scroll '+n,g.evaluate('document.documentElement.scrollWidth<=innerWidth'));c.close()
     # duplicates keep their look, notes stay with their slide and are saved at once
     c,g=new(1300,850,locale='en-GB');ev=g.evaluate;g.locator('#pvs .r-title').click();g.keyboard.type('Big');g.keyboard.press('Escape');g.keyboard.press('Control+d');g.wait_for_timeout(150)

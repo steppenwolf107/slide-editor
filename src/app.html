@@ -64,11 +64,12 @@ dialog .li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-i
 @media(max-width:899px){#side{top:auto;left:0;right:0;width:auto;height:min(62dvh,560px);border-top:1px solid var(--line);border-left:0;box-shadow:0 -8px 30px #0003;translate:0 100%}#side.on{translate:0 0}}
 @media(max-width:599px){#present b,.wi b{display:none}#present{padding:0 12px}header{gap:0;padding-inline:8px}#pvw{padding:0}.lg{grid-template-columns:repeat(3,1fr)}}
 body.nn #notes{display:none}@media(max-width:899px) and (min-height:521px){body.nn{grid-template-rows:var(--top) var(--rib) minmax(0,1fr) 92px 0}}@media(min-width:1100px){body.ns{grid-template-columns:184px minmax(0,1fr) 0}body.ns #side{display:none}}
-/* Not enough width for one row: the tabs get a row of their own. While typing on a touch screen only the tools stay. */
 @media(max-width:899px) and (min-width:600px){#deck{max-width:120px}#rt button{padding:0 11px}}body.fold{--rib:0px}body.fold #rib{display:none}
-@media(max-width:599px){:root{--top:calc(97px + env(safe-area-inset-top,0px))}header{flex-wrap:wrap;align-content:flex-start;row-gap:0;padding-bottom:0}#deck{flex:1 1 0;max-width:none}#rt{order:9;flex:0 0 100%;margin:0;overflow:visible;align-self:auto;gap:0;height:48px}#rt button{flex:1 1 auto;min-height:48px;padding:0 4px;border:0;border-bottom:3px solid transparent;border-radius:0;font-size:16px}#rt button[aria-selected=true]{background:none;border-bottom-color:var(--acc)}body.kb{--top:calc(53px + env(safe-area-inset-top,0px))}body.kb #rt{display:none}}
 @media(max-height:520px) and (min-width:600px) and (max-width:899px){#deck{display:none}#rt{margin-left:0}#rt button{padding:0 11px}}
 @media(max-height:520px){body{grid-template-columns:0 minmax(0,1fr) 0}#thumbs{display:none}#notes{display:none}#pvw{padding:8px}#side{height:100%;top:0;left:auto;width:330px}}
+/* Phones, as in Feder: app button, tabs, Save and More in one row. Present, layouts and themes are in the More menu. */
+#save,#menu .nar{display:none}
+@media (max-width:700px),(max-width:950px) and (max-height:500px){header{gap:0;padding-left:env(safe-area-inset-left,0px);padding-right:calc(6px + env(safe-area-inset-right,0px))}#deck,#sideB,#present{display:none}#rt{flex:1 1 0;gap:0;margin:0 5px -5px 4px}#rt button{flex:1 0 auto;padding:0 3px}#save{display:grid;place-items:center;flex:none;width:44px;min-height:40px;height:40px;padding:0;margin-right:5px}#more{min-height:40px;height:40px}#menu .nar{display:flex}#menu hr.nar{display:block}}
 @media print{body>*{display:none!important}html,body{display:block!important;height:auto!important;overflow:visible!important;background:none!important}body>#print{display:block!important}}
 </style>
 <style id="css"></style>
@@ -80,7 +81,7 @@ body.nn #notes{display:none}@media(max-width:899px) and (min-height:521px){body.
 <button id="deck"><b>Slide Editor</b><small id="saved"></small></button>
 <div id="rt" role="tablist"></div>
 <button class="sq" id="sideB"></button>
-<button id="present" class="go wi"></button><button class="sq" id="more" aria-haspopup="true" aria-expanded="false"></button>
+<button id="present" class="go wi"></button><button id="save" class="go"></button><button class="sq" id="more" aria-haspopup="true" aria-expanded="false"></button>
 </header>
 <div id="rib"><div id="ur"><button class="sq" id="undo"></button><button class="sq" id="redo"></button></div><div id="bar" role="toolbar"></div></div>
 <nav id="thumbs"></nav>
