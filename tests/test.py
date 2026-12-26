@@ -98,5 +98,10 @@ with sync_playwright() as p:
         if w<1200:
             r=g.locator('#pvs .r-title').bounding_box();g.touchscreen.tap(r['x']+40,r['y']+r['height']/3);g.wait_for_timeout(200);ok('tap edits '+n,g.locator('#pvs [contenteditable=true]').count()==1);w<1100 and g.click('#sideB');g.wait_for_timeout(350);g.click('#tabs button:has-text("Design")');g.wait_for_timeout(300);g.screenshot(path=f'{OUT}/21-{n}.png')
         ok('no sideways scroll '+n,g.evaluate('document.documentElement.scrollWidth<=innerWidth'));c.close()
+    # duplicates keep their look, notes stay with their slide and are saved at once
+    c,g=new(1300,850,locale='en-GB');ev=g.evaluate;g.locator('#pvs .r-title').click();g.keyboard.type('Big');g.keyboard.press('Escape');g.keyboard.press('Control+d');g.wait_for_timeout(150)
+    r=ev("[...document.querySelectorAll('#pvs .r-title')].map(e=>getComputedStyle(e).fontSize)");ok('duplicate keeps its size',len(r)==2 and r[0]==r[1],r)
+    g.focus('#nt');g.keyboard.type('Note A');g.keyboard.press('Control+m');g.wait_for_timeout(200);ok('notes field follows the slide',g.input_value('#nt')=='' and ev('slides.D.slides[0].notes')=='Note A',ev('slides.D.slides.map(s=>s.notes)'))
+    g.wait_for_timeout(1700);g.focus('#nt');g.keyboard.type('Late');ev('slides.saveNow()');g.reload();wait(g,'window.slides?.ready');ok('last words are saved on leaving',ev('slides.D.slides[1].notes')=='Late',ev('slides.D.slides.map(s=>s.notes)'));c.close()
     ok('no errors',not errs,errs);b.close()
 print('failed:',fails or 'none');sys.exit(bool(fails))

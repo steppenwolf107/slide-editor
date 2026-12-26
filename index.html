@@ -447,7 +447,7 @@ let dbp;const tx=async(s,m,f)=>{const d=await(dbp||=openDb('slide-editor-2',true
 const range=id=>IDBKeyRange.bound(id+'/',id+'/\uffff');
 let D=null,files=new Map(),at=0,sel=[],ed=null,crop=null,canStore=true,saveT,dirty=false; // D: the open presentation, ed: element whose text is being edited
 const fail=e=>{console.warn(e);if(canStore){canStore=false;toast(T('Nothing can be stored in this browser. Save your work as a project file.','In diesem Browser lässt sich nichts speichern. Sichere deine Arbeit als Projektdatei.'),7000)}};
-const saveNow=async()=>{clearTimeout(saveT);if(ed)keepText();if(!D||!dirty)return;dirty=false;try{await tx('decks','readwrite',s=>s.put({...copy(D),t:Date.now()},D.id));$('saved').textContent=T('Saved on this device','Auf diesem Gerät gespeichert')}catch(e){dirty=true;$('saved').textContent=T('Not saved','Nicht gespeichert');fail(e)}};
+const saveNow=async()=>{clearTimeout(saveT);if(ed)keepText();if(D&&snap()!=last)dirty=true;if(!D||!dirty)return;dirty=false;try{await tx('decks','readwrite',s=>s.put({...copy(D),t:Date.now()},D.id));$('saved').textContent=T('Saved on this device','Auf diesem Gerät gespeichert')}catch(e){dirty=true;$('saved').textContent=T('Not saved','Nicht gespeichert');fail(e)}};
 const later=()=>{dirty=true;clearTimeout(saveT);saveT=setTimeout(saveNow,700)};
 addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>document.hidden&&saveNow());window.beforeSwitch=saveNow;
 const cur=()=>D.slides[at],find=id=>cur().els.find(e=>e.id==id),picked=()=>sel.map(find).filter(Boolean),url=n=>files.get(n)?.url||'';
@@ -457,9 +457,9 @@ let past=[],future=[],last='';
 const snap=()=>JSON.stringify(D);
 // The presentation is called what its title slide says, until it gets a name of its own
 const autoName=()=>{if(D.named)return;const e=D.slides[0]?.els.find(e=>e.ph=='title0'),t=e?.html?el('div',{innerHTML:e.html.replace(/<br>|<\/p>/g,' ')}).textContent.replace(/\s+/g,' ').trim().slice(0,90):'';if(t)D.title=t};
-function commit(o={}){autoName();const s=snap();if(s!=last){past.push([last,at]);if(past.length>150)past.shift();future=[];last=s;later()}hist();o.quiet?thumbs():draw()}
+function commit(o={}){autoName();D.slides.forEach((s,i)=>check(i));const s=snap();if(s!=last){past.push([last,at]);if(past.length>150)past.shift();future=[];last=s;later()}hist();o.quiet?thumbs():draw()}
 const hist=()=>{$('undo').disabled=!past.length;$('redo').disabled=!future.length};
-function travel(a,b){if(ed)endEdit();if(!a.length)return;const[s,i]=a.pop();b.push([last,at]);D=JSON.parse(s);last=s;at=clamp(i,0,D.slides.length-1);sel=[];later();hist();draw();panes()}
+function travel(back){if(ed)endEdit();clearTimeout($('nt').w);commit({quiet:true});const a=back?past:future,b=back?future:past;if(!a.length)return;const[s,i]=a.pop();b.push([last,at]);D=JSON.parse(s);D.slides.forEach((s,i)=>check(i));last=snap();at=clamp(i,0,D.slides.length-1);sel=[];$('nt').s=null;later();hist();draw();panes()}
 
 /* ---------- drawing ---------- */
 const K=new Map(),hint=r=>({title:T('Title','Titel'),sub:T('Subtitle','Untertitel'),body:'Text',label:T('Heading','Überschrift'),cap:T('Caption','Bildlegende'),quote:T('Quote','Zitat'),number:'100',pic:T('Add picture','Bild wählen')}[r]||'Text');
@@ -470,7 +470,7 @@ function measure(i){const s=D.slides[i];for(const e of s.els)K.delete(e.id);$('m
 const seen=new Map(); // slide id -> what was measured
 const check=i=>{const s=D.slides[i],k=JSON.stringify([s,D.theme,D.hd,D.bd]);if(seen.get(s.id)!=k){measure(i);seen.set(s.id,JSON.stringify([s,D.theme,D.hd,D.bd]))}};
 let Z=1;const scaleTo=(s,z)=>{if(s)s.style.transform=`scale(${z})`};
-function draw(){check(at);if(!ed){$('pvs').innerHTML=html(at,true);scaleTo($('pvs').firstChild,Z)}sel=sel.filter(find);overlay();bar();thumbs();if(document.activeElement!=$('nt'))$('nt').value=cur().notes||'';$('deck').firstChild.textContent=D.title;document.title=D.title+' – Slide Editor'}
+function draw(){check(at);if(!ed){$('pvs').innerHTML=html(at,true);scaleTo($('pvs').firstChild,Z)}sel=sel.filter(find);overlay();bar();thumbs();if(document.activeElement!=$('nt')||$('nt').s!=cur().id)$('nt').value=cur().notes||'';$('nt').s=cur().id;$('deck').firstChild.textContent=D.title;document.title=D.title+' – Slide Editor'}
 const thW=()=>parseFloat(getComputedStyle($('thumbs')).getPropertyValue('--w'));
 function thumbs(){const B=$('thumbs'),w=thW();let l=[...B.querySelectorAll('.th')];while(l.length>D.slides.length)l.pop().remove();
   D.slides.forEach((s,i)=>{check(i);let b=l[i];if(!b){b=el('button',{type:'button',className:'th'},el('b'),el('div',{className:'deck'}));B.insertBefore(b,$('add'))}b.i=i;const h=html(i);if(b.h!=h){b.h=h;b.lastChild.innerHTML=h;b.lastChild.firstChild.inert=true}scaleTo(b.lastChild.firstChild,w/1280);b.firstChild.textContent=i+1;b.setAttribute('aria-label',`${T('Slide','Folie')} ${i+1}`);i==at?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')})}
@@ -539,6 +539,8 @@ function live(e){const x=el$(e.id);if(!x)return;const b=boxOf(cur(),e);x.style.l
   if(e.t=='pic'){const i=x.querySelector('img');if(i&&!e.whole){const p=`${e.px??50}% ${e.py??50}%`;i.style.objectPosition=p;i.style.transformOrigin=p;i.style.transform=e.z>1?`scale(${e.z})`:''}}}
 
 /* ---------- elements ---------- */
+// Takes an element out of its place in the layout, without changing how it looks
+const loose=(s,e)=>{const c=copy(e),q=slotOf(s,e);c.box=[...boxOf(s,e)];if(q&&e.t=='text'){const{size,va}=q.s,o={};if(size)o.size=styleOf(D,s,e).size;if(va)o.va=va;if(size||va)c.s={...o,...c.s}}delete c.ph;return c};
 function addEl(e){if(ed)endEdit();e.id=uid();cur().els.push(e);sel=[e.id];commit();return e}
 const addText=()=>{const e=addEl({t:'text',role:'text',auto:1,html:'<p>Text</p>',box:[400,300,480,40]});startEdit(e.id);const r=document.createRange();r.selectNodeContents(tOf(e.id));getSelection().removeAllRanges();getSelection().addRange(r)};
 const addShape=k=>addEl({t:'shape',shape:k,html:'',box:/line$/.test(k)?[440,360,400,0]:k=='arrow'||k=='chev'?[480,280,320,160]:k=='star'||k=='tri'||k=='rhomb'?[500,220,280,280]:[460,250,360,220]});
@@ -549,7 +551,7 @@ function tab$(w,d){if(ed)keepText();const e=picked()[0]||find(ed);if(e?.t!='tabl
 const order=f=>{const s=cur(),l=picked();if(ed)keepText();s.els=s.els.filter(e=>!l.includes(e));f?s.els.push(...l):s.els.unshift(...l);commit()};
 // Places of the layout are emptied first and only then removed
 function remove(){if(ed)endEdit();for(const e of picked())if(e.ph&&(e.html||e.f)&&!e.box){delete e.html;delete e.f}else cur().els=cur().els.filter(x=>x!=e);sel=[];crop=null;commit()}
-function dupe(){if(ed)endEdit();const n=picked().map(e=>{const c=copy(e);c.id=uid();c.box=boxOf(cur(),e).map((v,i)=>i<2?v+24:v);c.role=e.role;delete c.ph;return c});cur().els.push(...n);sel=n.map(e=>e.id);commit()}
+function dupe(){if(ed)endEdit();const n=picked().map(e=>{const c=loose(cur(),e);c.id=uid();c.box=c.box.map((v,i)=>i<2?v+24:v);return c});cur().els.push(...n);sel=n.map(e=>e.id);commit()}
 const alignTo=k=>{const l=picked(),s=cur(),B=l.map(e=>[...boxOf(s,e)]),one=l.length<2,a=one?[0,0,1280,720]:[Math.min(...B.map(b=>b[0])),Math.min(...B.map(b=>b[1])),0,0];if(!one){a[2]=Math.max(...B.map(b=>b[0]+b[2]))-a[0];a[3]=Math.max(...B.map(b=>b[1]+b[3]))-a[1]}l.forEach((e,i)=>{const b=B[i];if(k=='l')b[0]=a[0];if(k=='c')b[0]=a[0]+(a[2]-b[2])/2;if(k=='r')b[0]=a[0]+a[2]-b[2];if(k=='t')b[1]=a[1];if(k=='m')b[1]=a[1]+(a[3]-b[3])/2;if(k=='b')b[1]=a[1]+a[3]-b[3];setBox(e,b)});commit()};
 
 /* ---------- pictures ---------- */
@@ -712,7 +714,7 @@ function menu(){const M=$('menu');M.replaceChildren();const it=(i,t,f)=>{const b
   const s=(l,v,o,f)=>{const x=el('select',{onchange:()=>f(x.value)});for(const[k,t]of o)x.append(new Option(t,k,false,k==v));M.append(el('label',{},l,x))};s(T('Appearance','Darstellung'),pref.get('theme','system'),[['system','System'],['light',T('Light','Hell')],['dark',T('Dark','Dunkel')]],v=>{pref.set('theme',v);theme(v)});s(T('Language','Sprache'),DE?'de':'en',[['de','Deutsch'],['en','English']],async v=>{pref.set('lang',v);await saveNow();location.reload()});near(M,$('more'));$('more').setAttribute('aria-expanded',true)}
 icon('undo','undo',T('Undo','Rückgängig'));icon('redo','redo',T('Redo','Wiederholen'));addEventListener('resize',()=>{if(D&&rib=='view')bar()});icon('sideB','side',T('Layout and theme','Layout und Design'));icon('present','play',T('Present','Präsentieren'),`<b>${T('Present','Präsentieren')}</b>`);icon('more','more',T('More','Mehr'));
 const add=el('button',{type:'button',id:'add',title:T('New slide','Neue Folie'),'aria-label':T('New slide','Neue Folie'),onclick:e=>layPop(e.currentTarget)});add.innerHTML=ic('plus');$('thumbs').append(add);
-const doUndo=()=>travel(past,future),doRedo=()=>travel(future,past);
+const doUndo=()=>travel(true),doRedo=()=>travel(false);
 $('undo').onclick=doUndo;$('redo').onclick=doRedo;$('present').onclick=()=>present();$('more').onclick=()=>$('menu').hidden?menu():hidePop();$('deck').onclick=decks;$('deck').title=T('All presentations','Alle Präsentationen');$('sideB').onclick=()=>{$('side').classList.toggle('on');panes()};
 $('nt').placeholder=T('Speaker notes for this slide','Notizen zu dieser Folie');$('nt').setAttribute('aria-label',$('nt').placeholder);$('nt').oninput=()=>{cur().notes=$('nt').value;clearTimeout($('nt').w);$('nt').w=setTimeout(()=>commit({quiet:true}),500)};$('nt').onchange=()=>commit({quiet:true});
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu,#pop,#more'))hidePop();if(ed&&e.target.closest('#side,#thumbs,header,#notes')&&!e.target.closest('#undo,#redo,#rt'))endEdit()},true);
@@ -727,9 +729,9 @@ addEventListener('keydown',e=>{if(e.key=='Escape')hidePop();if(!$('show').hidden
   else if(/^arrow/.test(k)&&sel.length){e.preventDefault();const s=e.shiftKey?1:8,d={arrowleft:[-s,0],arrowright:[s,0],arrowup:[0,-s],arrowdown:[0,s]}[k];for(const x of picked()){const b=boxOf(cur(),x);setBox(x,[b[0]+d[0],b[1]+d[1],b[2],b[3]])}commit()}
   else if(/^(arrowup|arrowleft|pageup)$/.test(k)&&!e.target.closest('button:not(.th),[role=radio]')){e.preventDefault();go(at-1)}else if(/^(arrowdown|arrowright|pagedown)$/.test(k)&&!e.target.closest('button:not(.th)')){e.preventDefault();go(at+1)}
   else if(k=='enter'&&sel.length==1&&!e.target.closest('button')){e.preventDefault();startEdit(sel[0])}});
-const put=(e,cut)=>{if(typing())return;e.preventDefault();clip=sel.length?{els:picked().map(x=>({...copy(x),box:[...boxOf(cur(),x)]}))}:{slide:copy(cur())};const t=sel.length?picked().map(x=>el('div',{innerHTML:(x.html||'').replace(/<\/(p|li)>/g,'\n</$1>')}).textContent.trim()).filter(Boolean).join('\n'):'';e.clipboardData.setData('text/plain',t);e.clipboardData.setData('application/x-slide-editor',clip.key=uid());clip.text=t;if(cut)sel.length?remove():delSlide()};
+const put=(e,cut)=>{if(typing())return;e.preventDefault();clip=sel.length?{els:picked().map(x=>loose(cur(),x))}:{slide:copy(cur())};const t=sel.length?picked().map(x=>el('div',{innerHTML:(x.html||'').replace(/<\/(p|li)>/g,'\n</$1>')}).textContent.trim()).filter(Boolean).join('\n'):'';e.clipboardData.setData('text/plain',t);e.clipboardData.setData('application/x-slide-editor',clip.key=uid());clip.text=t;if(cut)sel.length?remove():delSlide()};
 addEventListener('copy',e=>put(e));addEventListener('cut',e=>put(e,1));
-addEventListener('paste',async e=>{if(typing())return;const f=[...(e.clipboardData?.files||[])].filter(x=>/^image\//.test(x.type)),t=e.clipboardData?.getData('text/plain')||'';if(clip&&(e.clipboardData.getData('application/x-slide-editor')==clip.key||!f.length&&t==clip.text)){e.preventDefault();if(clip.slide){const s=copy(clip.slide);s.id=uid();for(const x of s.els)x.id=uid();D.slides.splice(at+1,0,s);at++;commit();reveal();return}const n=copy(clip.els).filter(x=>x.t!='pic'||files.has(x.f)).map(x=>{x.id=uid();delete x.ph;x.box[0]+=24;x.box[1]+=24;return x});clip.els.forEach(x=>{x.box[0]+=24;x.box[1]+=24});cur().els.push(...n);sel=n.map(x=>x.id);commit();return}
+addEventListener('paste',async e=>{if(typing())return;const f=[...(e.clipboardData?.files||[])].filter(x=>/^image\//.test(x.type)),t=e.clipboardData?.getData('text/plain')||'';if(clip&&(e.clipboardData.getData('application/x-slide-editor')==clip.key||!f.length&&t==clip.text)){e.preventDefault();if(clip.slide){const s=copy(clip.slide);s.id=uid();if(s.bg?.f&&!files.has(s.bg.f))delete s.bg;for(const x of s.els){x.id=uid();if(x.f&&!files.has(x.f))delete x.f}D.slides.splice(at+1,0,s);at++;commit();reveal();return}const n=copy(clip.els).filter(x=>x.t!='pic'||files.has(x.f)).map(x=>{x.id=uid();delete x.ph;x.box[0]+=24;x.box[1]+=24;return x});clip.els.forEach(x=>{x.box[0]+=24;x.box[1]+=24});cur().els.push(...n);sel=n.map(x=>x.id);commit();return}
   if(f.length){e.preventDefault();putPics(await readPics(f));return}const h=e.clipboardData.getData('text/html');if(t.trim()){e.preventDefault();addEl({t:'text',role:'text',auto:1,html:h?clean(h):t.trim().split(/\r?\n/).map(x=>`<p>${esc(x)}</p>`).join(''),box:[340,240,600,60]})}});
 $('drop').textContent=T('Drop pictures or a project','Bilder oder ein Projekt ablegen');let dg=0;const hasF=e=>[...(e.dataTransfer?.types||[])].includes('Files');
 addEventListener('dragenter',e=>{if(hasF(e)){dg++;$('drop').hidden=false}});addEventListener('dragleave',e=>{if(hasF(e)&&--dg<=0){dg=0;$('drop').hidden=true}});addEventListener('dragover',e=>{if(hasF(e))e.preventDefault()},true);
