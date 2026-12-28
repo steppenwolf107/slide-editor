@@ -103,5 +103,6 @@ with sync_playwright() as p:
     r=ev("[...document.querySelectorAll('#pvs .r-title')].map(e=>getComputedStyle(e).fontSize)");ok('duplicate keeps its size',len(r)==2 and r[0]==r[1],r)
     g.focus('#nt');g.keyboard.type('Note A');g.keyboard.press('Control+m');g.wait_for_timeout(200);ok('notes field follows the slide',g.input_value('#nt')=='' and ev('slides.D.slides[0].notes')=='Note A',ev('slides.D.slides.map(s=>s.notes)'))
     g.wait_for_timeout(1700);g.focus('#nt');g.keyboard.type('Late');ev('slides.saveNow()');g.reload();wait(g,'window.slides?.ready');ok('last words are saved on leaving',ev('slides.D.slides[1].notes')=='Late',ev('slides.D.slides.map(s=>s.notes)'));c.close()
+    x,g=new(900,700,locale='en-GB');r=g.evaluate('''async()=>{const c=document.createElement('canvas');c.width=c.height=20;const a=new Uint8Array(await(await new Promise(r=>c.toBlob(r,'image/jpeg'))).arrayBuffer()),m=new TextEncoder().encode('http://ns.adobe.com/xap/1.0/ GPSLatitude'),b=new Uint8Array([...a.slice(0,2),255,225,0,m.length+2,...m,...a.slice(2)]);return/GPSLatitude/.test(await(await prep(new File([b],'a.jpg',{type:'image/jpeg'}))).blob.text())}''');ok('location removed from pictures',r is False,r);x.close()
     ok('no errors',not errs,errs);b.close()
 print('failed:',fails or 'none');sys.exit(bool(fails))

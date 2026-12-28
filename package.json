@@ -13,5 +13,8 @@
     "@fontsource/barlow-condensed": "^6.0.0",
     "pptxgenjs": "^4.0.1"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "image-size": "^2.0.3"
+  }
 }
