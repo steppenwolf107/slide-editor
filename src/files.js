@@ -3,7 +3,7 @@ const MAX=2560,load=u=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i
 // Large photos are scaled down. Photo details such as the GPS position are removed by writing the picture anew.
 async function prep(f){let type=f.type||{svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif'}[f.name?.split('.').pop().toLowerCase()]||'',b=new Blob([f],{type});const u=URL.createObjectURL(b);
   try{const i=await load(u);let w=i.naturalWidth||1200,h=i.naturalHeight||800;if(/svg|gif/.test(type))return{blob:b,w,h};
-    const exif=type=='image/jpeg'&&new TextDecoder('latin1').decode(await b.slice(0,65536).arrayBuffer()).includes('Exif\0\0'),web=/png|jpeg|webp/.test(type);if(web&&!exif&&Math.max(w,h)<=MAX)return{blob:b,w,h};
+    const web=/png|jpeg|webp/.test(type),raw=web?new TextDecoder('latin1').decode(await b.arrayBuffer()):'',exif=(type=='image/jpeg'?/Exif\0\0|ns\.adobe\.com\/xap/:/eXIf|EXIF|ns\.adobe\.com\/xap|com\.adobe\.xmp/).test(raw)&&!/ANMF|acTL/.test(raw);if(web&&!exif&&Math.max(w,h)<=MAX)return{blob:b,w,h};
     const z=Math.min(1,MAX/Math.max(w,h)),c=document.createElement('canvas');c.width=w=Math.round(w*z);c.height=h=Math.round(h*z);c.getContext('2d').drawImage(i,0,0,w,h);const out=/png|webp/.test(type)?type:'image/jpeg';b=await new Promise(r=>c.toBlob(r,out,.9));return{blob:b,w,h}}finally{URL.revokeObjectURL(u)}}
 const EXT={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','image/gif':'.gif','image/svg+xml':'.svg'};
 const CRC=new Uint32Array(256).map((_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^n>>>1:n>>>1;return n}),crc=b=>{let c=~0;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^c>>>8;return~c>>>0};
