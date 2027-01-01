@@ -104,5 +104,14 @@ with sync_playwright() as p:
     g.focus('#nt');g.keyboard.type('Note A');g.keyboard.press('Control+m');g.wait_for_timeout(200);ok('notes field follows the slide',g.input_value('#nt')=='' and ev('slides.D.slides[0].notes')=='Note A',ev('slides.D.slides.map(s=>s.notes)'))
     g.wait_for_timeout(1700);g.focus('#nt');g.keyboard.type('Late');ev('slides.saveNow()');g.reload();wait(g,'window.slides?.ready');ok('last words are saved on leaving',ev('slides.D.slides[1].notes')=='Late',ev('slides.D.slides.map(s=>s.notes)'));c.close()
     x,g=new(900,700,locale='en-GB');r=g.evaluate('''async()=>{const c=document.createElement('canvas');c.width=c.height=20;const a=new Uint8Array(await(await new Promise(r=>c.toBlob(r,'image/jpeg'))).arrayBuffer()),m=new TextEncoder().encode('http://ns.adobe.com/xap/1.0/ GPSLatitude'),b=new Uint8Array([...a.slice(0,2),255,225,0,m.length+2,...m,...a.slice(2)]);return/GPSLatitude/.test(await(await prep(new File([b],'a.jpg',{type:'image/jpeg'}))).blob.text())}''');ok('location removed from pictures',r is False,r);x.close()
+    # a line break copied from PowerPoint must not damage the exported file
+    import base64,io,zipfile,xml.dom.minidom as md
+    x2,g=new(900,700,locale='en-GB');r=g.evaluate('''async()=>{const d=slides.D,v=String.fromCharCode(11);d.title=d.footer='T'+v;d.slides[0].notes='N'+v;d.slides[0].els[0].html='<p>A'+v+'B</p>';const u=new Uint8Array(await(await slides.makePptx()).arrayBuffer());let s='';for(const x of u)s+=String.fromCharCode(x);return btoa(s)}''')
+    z=zipfile.ZipFile(io.BytesIO(base64.b64decode(r)));bad=[]
+    for n in z.namelist():
+        if n.endswith(('.xml','.rels')):
+            try:md.parseString(z.read(n))
+            except Exception as e:bad.append((n,str(e)))
+    ok('PowerPoint file is valid',not bad,bad);x2.close()
     ok('no errors',not errs,errs);b.close()
 print('failed:',fails or 'none');sys.exit(bool(fails))
