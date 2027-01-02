@@ -26,6 +26,7 @@ input:not([type=checkbox],[type=color],[type=range]),select,textarea{width:100%;
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 /* iPadOS blurs the top of an installed app unless a fixed, opaque, full-width bar sits there */
 header{position:fixed;top:0;left:0;right:0;z-index:5;height:var(--top);background-color:var(--paper);display:flex;align-items:center;gap:2px;padding:calc(4px + env(safe-area-inset-top,0px)) calc(8px + env(safe-area-inset-right,0px)) 4px calc(8px + env(safe-area-inset-left,0px));border-bottom:1px solid var(--line)}
+#deckName{flex:0 1 210px!important;width:210px!important;min-height:36px!important;height:36px;margin:0 4px;padding:4px 8px!important;font-weight:600}#deck b{cursor:text}body.brush #pvw,body.brush #pvw *{cursor:copy!important}
 #deck{background:none;padding:0 8px;flex:0 1 auto;max-width:210px;text-align:left;line-height:1.2;overflow:hidden}#deck b,#deck small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#deck b{font-size:15px;font-weight:600}#deck small{font-size:12px;color:var(--mute);font-weight:400}
 .sq{width:44px;padding:0;display:grid;place-items:center;flex:none;background:none}.wi{display:flex;align-items:center;gap:8px;flex:none}
 #rib{grid-area:bar;display:flex;border-bottom:1px solid var(--line);background:var(--bg)}#ur{display:flex;align-items:center;flex:none;padding:0 7px 0 8px;position:relative}#ur::after{content:"";position:absolute;right:0;top:8px;bottom:8px;width:1px;background:var(--line)}
